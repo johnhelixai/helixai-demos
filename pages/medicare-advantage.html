@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+:root{--navy:#13265c;--ink:#1b2b55;--blue:#1689c0;--lime:#8cc63f;--mid:#4d5a78;--line:#e3eaf3;--bg:#f4f7fb}
+*{box-sizing:border-box}body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.hero{background:linear-gradient(135deg,#13265c,#0e1d47);color:#fff;padding:56px 24px 60px}
+.w{max-width:1240px;margin:0 auto}.hero .w{max-width:1100px}
+.back{font-size:13px;font-weight:700;color:#9fd0ea;display:inline-block;margin-bottom:18px}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--lime)}
+h1{font-size:44px;line-height:1.1;margin:10px 0 16px;font-weight:800;max-width:900px}h1 em{font-style:normal;color:var(--lime)}
+.lead{font-size:18px;color:#cfdaf0;max-width:860px;margin:0 0 26px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;padding:13px 22px;border-radius:999px;font-weight:800;font-size:15px}
+.btn.p{background:var(--lime);color:#13265c}.btn.s{border:1.5px solid #5f78b8;color:#fff}.btn:hover{text-decoration:none;opacity:.9}
+main{max-width:1100px;margin:0 auto;padding:36px 24px 20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:-86px;margin-bottom:34px}
+.kpi{background:var(--navy);color:#fff;border-radius:16px;padding:18px 20px;border:1px solid #2a3f7a}
+.kpi b{display:block;font-size:34px;color:var(--lime);line-height:1.1}.kpi span{font-size:13px;color:#cfdaf0}
+h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--navy);margin:38px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+p{margin:0 0 12px;color:var(--mid)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 24px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card b{display:block;color:var(--navy);font-size:15px;margin:4px 0 4px}.card p{font-size:13.5px;margin:0 0 8px}
+.tag{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:#e8f3fb;color:#1170a0;border-radius:6px;padding:2px 8px}
+.card em{font-style:normal;font-size:13px;font-weight:700}
+.stage{background:#fff;border:1px solid var(--line);border-left:4px solid var(--lime);border-radius:12px;padding:14px 18px;margin-bottom:10px}
+.stage h3{margin:0 0 6px;font-size:14px;color:var(--navy)}
+.pill{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 12px;margin:3px 6px 3px 0;font-size:13px;color:var(--ink);font-weight:600}
+.story{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.story{grid-template-columns:1fr}h1{font-size:32px}.kpis{margin-top:-60px}}
+.story .card{border-top:4px solid var(--blue)}.small{font-size:12px;color:#7a86a3}
+.cta{background:var(--navy);color:#fff;border-radius:18px;padding:26px 30px;margin:40px 0 30px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.cta b{font-size:22px;display:block}.cta span{color:#cfdaf0;font-size:14px}</style></head><body>
+<div class="hero"><div class="w"><div class="back">Solutions</div><div class="eyebrow">Payer · Medicare Advantage</div><h1>One member, from application <em>to first paid claim</em>.</h1><p class="lead">Five AI agents build the case. A person signs every gate, and only a physician can deny.</p><div class="btns"><a class="btn p" href="https://johnhelixai.github.io/helixai-demos/payer-medicare-advantage.html" target="_blank" rel="noopener">Open the interactive demo</a><a class="btn s" href="https://johnhelixai.github.io/helixai-demos/blogs/medicare-advantage.pdf" target="_blank" rel="noopener">Read the carousel</a></div></div></div>
+<main><div class="kpis"><div class="kpi"><b>5</b><span>agent desks across the member journey</span></div><div class="kpi"><b>$0.00</b><span>billed to the member in the walk-through</span></div><div class="kpi"><b>1</b><span>role that can deny: a physician</span></div></div>
+<h2>Overview</h2><div class="panel"><p>Every Medicare Advantage enrollment, authorization and claim runs to a regulatory clock. This solution follows a dual-eligible member from application in September to the first paid claims in November.</p><p>Each desk hands the next exactly what it needs, and every hand-off can be traced. The prior authorization desk reads a read-only Medicare MCP server, so the agents can look things up but cannot change records.</p></div>
+<h2>One member, one season</h2><div class="story"><div class="card"><span class="tag">September · Application</span><b>Member, 71, on Medicare and Medicaid</b><p>Medicaid and drug-cost help to confirm, with a spouse on the form.</p></div><div class="card"><span class="tag">November · Claims paid</span><b>$22,432.20 to providers</b><p>$0.00 to the member, who is protected from costs.</p></div></div>
+<h2>Five agents, three stages</h2><div class="stage"><h3>1 · Enroll</h3><span class="pill">01 Medicare enrollment desk</span></div><div class="stage"><h3>2 · Serve</h3><span class="pill">02 Welcome call (voice agent)</span><span class="pill">03 Member service desk</span></div><div class="stage"><h3>3 · Authorize and pay</h3><span class="pill">04 Prior authorization desk</span><span class="pill">05 Claim review and payment</span></div>
+<h2>Where people decide</h2><div class="panel"><p>A named person decides at every desk. Only a physician can deny a request; the agents prepare the evidence and the recommendation.</p></div>
+<h2>Why it matters</h2><div class="g"><div class="card"><b style="font-size:26px;color:var(--blue)">55%</b><p>of eligible Medicare beneficiaries are enrolled in Medicare Advantage in 2026</p><p class="small">KFF, Medicare Advantage in 2026</p></div><div class="card"><b style="font-size:26px;color:var(--blue)">53 million</b><p>prior authorization decisions made by Medicare Advantage insurers in 2024</p><p class="small">KFF analysis of CMS data, 2024</p></div><div class="card"><b style="font-size:26px;color:var(--blue)">80.7%</b><p>of appealed prior authorization denials were overturned in 2024</p><p class="small">KFF analysis of CMS data, 2024</p></div></div>
+
+<h2>Related posts and reading</h2><div class="g"><div class="card"><span class="tag">LinkedIn carousel</span><b>Medicare Advantage: one member, application to first paid claim</b><p>Five agents, a named person at every desk, and a physician for every denial.</p><em><a href="https://johnhelixai.github.io/helixai-demos/blogs/medicare-advantage.pdf" target="_blank" rel="noopener">Open the carousel (PDF)</a></em></div><div class="card"><span class="tag">LinkedIn carousel</span><b>Payer operations: ten agents, 25 sign-offs</b><p>Agentic workflows can run the paperwork. Only people make the commitments. Ten agents across the payer lifecycle, from credentialing to value-based care.</p><em><a href="https://johnhelixai.github.io/helixai-demos/blogs/payer-operations.pdf" target="_blank" rel="noopener">Open the carousel (PDF)</a></em></div><div class="card"><span class="tag">Article</span><b>Article: agentic workflows run the paperwork</b><p>The long-form version of the payer operations series, on where agents help and where only people can commit.</p><em><a href="https://johnhelixai.github.io/helixai-demos/blogs/article-payer-operations.html" target="_blank" rel="noopener">Read the article</a></em></div></div>
+<div class="cta"><div><b>See it working on your own requirements</b><span>Each solution runs as a live demo. Tell me the process you want to automate.</span></div><a class="btn p" href="mailto:john@helixai.consulting?subject=Demo%20request%3A%20Medicare%20Advantage" target="_blank">Request a demo</a></div>
+</main></body></html>

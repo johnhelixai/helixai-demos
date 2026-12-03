@@ -1,0 +1,43 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+:root{--navy:#13265c;--ink:#1b2b55;--blue:#1689c0;--lime:#8cc63f;--mid:#4d5a78;--line:#e3eaf3;--bg:#f4f7fb}
+*{box-sizing:border-box}body{margin:0;font-family:'Plus Jakarta Sans',system-ui,sans-serif;color:var(--ink);background:var(--bg);line-height:1.55}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.hero{background:linear-gradient(135deg,#13265c,#0e1d47);color:#fff;padding:56px 24px 60px}
+.w{max-width:1240px;margin:0 auto}.hero .w{max-width:1100px}
+.back{font-size:13px;font-weight:700;color:#9fd0ea;display:inline-block;margin-bottom:18px}
+.eyebrow{font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--lime)}
+h1{font-size:44px;line-height:1.1;margin:10px 0 16px;font-weight:800;max-width:900px}h1 em{font-style:normal;color:var(--lime)}
+.lead{font-size:18px;color:#cfdaf0;max-width:860px;margin:0 0 26px}
+.btns{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;padding:13px 22px;border-radius:999px;font-weight:800;font-size:15px}
+.btn.p{background:var(--lime);color:#13265c}.btn.s{border:1.5px solid #5f78b8;color:#fff}.btn:hover{text-decoration:none;opacity:.9}
+main{max-width:1100px;margin:0 auto;padding:36px 24px 20px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-top:-86px;margin-bottom:34px}
+.kpi{background:var(--navy);color:#fff;border-radius:16px;padding:18px 20px;border:1px solid #2a3f7a}
+.kpi b{display:block;font-size:34px;color:var(--lime);line-height:1.1}.kpi span{font-size:13px;color:#cfdaf0}
+h2{font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--navy);margin:38px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+p{margin:0 0 12px;color:var(--mid)}
+.panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px 24px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.card b{display:block;color:var(--navy);font-size:15px;margin:4px 0 4px}.card p{font-size:13.5px;margin:0 0 8px}
+.tag{display:inline-block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;background:#e8f3fb;color:#1170a0;border-radius:6px;padding:2px 8px}
+.card em{font-style:normal;font-size:13px;font-weight:700}
+.stage{background:#fff;border:1px solid var(--line);border-left:4px solid var(--lime);border-radius:12px;padding:14px 18px;margin-bottom:10px}
+.stage h3{margin:0 0 6px;font-size:14px;color:var(--navy)}
+.pill{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 12px;margin:3px 6px 3px 0;font-size:13px;color:var(--ink);font-weight:600}
+.story{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:760px){.story{grid-template-columns:1fr}h1{font-size:32px}.kpis{margin-top:-60px}}
+.story .card{border-top:4px solid var(--blue)}.small{font-size:12px;color:#7a86a3}
+.cta{background:var(--navy);color:#fff;border-radius:18px;padding:26px 30px;margin:40px 0 30px;display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+.cta b{font-size:22px;display:block}.cta span{color:#cfdaf0;font-size:14px}</style></head><body>
+<div class="hero"><div class="w"><div class="back">Solutions</div><div class="eyebrow">Provider · Care management</div><h1>One child’s visit. <em>The scribe caught 25 mg vs 50 mg.</em></h1><p class="lead">Five AI agents prepare and document. The physician decides and signs.</p><div class="btns"><a class="btn p" href="https://johnhelixai.github.io/helixai-demos/care-management.html" target="_blank" rel="noopener">Open the interactive demo</a><a class="btn s" href="https://johnhelixai.github.io/helixai-demos/blogs/care-management.pdf" target="_blank" rel="noopener">Read the carousel</a></div></div></div>
+<main><div class="kpis"><div class="kpi"><b>5</b><span>agents around one visit</span></div><div class="kpi"><b>2</b><span>critical flags raised before the visit</span></div><div class="kpi"><b>6</b><span>care tasks created after it</span></div></div>
+<h2>Overview</h2><div class="panel"><p>Care now spans conditions, medicines and prescribers, and clinicians spend more time at the desk than with patients. This solution puts five agents around one telehealth follow-up for an 11-year-old with ADHD and anxiety.</p><p>Before the visit, a voice agent confirms the appointment and a chart-review agent prepares the physician. During it, decision support proposes options. Afterwards, an AI note-taker documents the visit and a care-activities agent creates the follow-up tasks.</p></div>
+<h2>Ethan N., 11, telehealth follow-up</h2><div class="story"><div class="card"><span class="tag">Before</span><b>A second prescriber, and two critical flags</b><p>The confirmation call hears about a second, online prescriber. Chart review flags an ADHD medicine with an antidepressant and a raised heart rate.</p></div><div class="card"><span class="tag">During and after</span><b>Continue 50 mg, add talking therapy</b><p>The physician decides. The note check catches 25 mg said at the visit against 50 mg on the chart, and the correction is signed.</p></div></div>
+<h2>Five agents, three moments</h2><div class="stage"><h3>1 · Before the visit</h3><span class="pill">01 Appointment confirmation (voice)</span><span class="pill">02 Pre-appointment chart review</span></div><div class="stage"><h3>2 · During the visit</h3><span class="pill">03 Clinical decision support</span></div><div class="stage"><h3>3 · After the visit</h3><span class="pill">04 AI note-taker (scribe)</span><span class="pill">05 Care activities</span></div>
+<h2>Where people decide</h2><div class="panel"><p>A clinician decides at each of the five points. The agents prepare, flag and document; the physician makes the clinical call and signs the note.</p></div>
+<h2>Why it matters</h2><div class="g"><div class="card"><b style="font-size:26px;color:var(--blue)">1 in 9</b><p>US children have ever been diagnosed with ADHD</p><p class="small">Danielson et al., 2024 (CDC)</p></div><div class="card"><b style="font-size:26px;color:var(--blue)">77.9%</b><p>of children with current ADHD have at least one co-occurring disorder</p><p class="small">Danielson et al., 2024 (CDC)</p></div><div class="card"><b style="font-size:26px;color:var(--blue)">2 hours</b><p>of computer and desk work for every hour of face time with patients</p><p class="small">Sinsky et al., Annals of Internal Medicine, 2016</p></div></div>
+
+<h2>Related posts and reading</h2><div class="g"><div class="card"><span class="tag">LinkedIn carousel</span><b>Care management: the scribe caught 25 mg vs 50 mg</b><p>Five agents around one child’s visit, with the physician deciding and signing.</p><em><a href="https://johnhelixai.github.io/helixai-demos/blogs/care-management.pdf" target="_blank" rel="noopener">Open the carousel (PDF)</a></em></div><div class="card"><span class="tag">LinkedIn carousel</span><b>Medication safety: every high-risk medicine has a checklist</b><p>Agentic workflows walk the checklist. Prescribers make the call.</p><em><a href="https://johnhelixai.github.io/helixai-demos/blogs/medication-safety.pdf" target="_blank" rel="noopener">Open the carousel (PDF)</a></em></div><div class="card"><span class="tag">Article</span><b>Article: every high-risk medicine has a checklist</b><p>The long-form article on medication safety agents and where prescribers decide.</p><em><a href="https://johnhelixai.github.io/helixai-demos/blogs/article-medication-safety.html" target="_blank" rel="noopener">Read the article</a></em></div></div>
+<div class="cta"><div><b>See it working on your own requirements</b><span>Each solution runs as a live demo. Tell me the process you want to automate.</span></div><a class="btn p" href="mailto:john@helixai.consulting?subject=Demo%20request%3A%20Care%20Management" target="_blank">Request a demo</a></div>
+</main></body></html>

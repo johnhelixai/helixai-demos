@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Video Production Studio · Demo</title>
+<link rel="icon" type="image/png" href="img/helixai-mark.png">
+<link rel="stylesheet" href="css/studio.css">
+<style>.demo-bar{background:linear-gradient(90deg,#fff7e6,#fffaf0);border-bottom:1px solid #f0d48a;color:#5a4300;font-size:13px;padding:6px 18px;text-align:center}.demo-bar a{color:#0b5a8c;font-weight:700}.demo-bar span{display:inline-block;margin-left:6px}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="demo-bar" role="note"><strong>Interactive demo</strong> · HelixAI Meridian Agentic CRM · The real studio screens with real videos from the library. Recording and rendering are simulated; nothing is saved or charged. <span><button type="button" class="tour-start" data-tour>Start the guided tour</button> or explore on your own.</span></div>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand"><img class="brand-logo" src="img/helixai-logo-white.png" alt="HelixAI" width="112" height="43"><span class="brand-sep" aria-hidden="true"></span><span class="brand-name">AI Video Production Studio</span></div>
+    <div id="render-pill" class="pill-render" hidden></div>
+  </div>
+  <div class="tabs-wrap">
+    <div class="tabs" role="tablist" aria-label="Studio sections" id="tablist">
+      <button role="tab" id="tab-videos" aria-controls="panel-videos" aria-selected="false" tabindex="-1" data-tab="videos">Videos</button>
+      <button role="tab" id="tab-new" aria-controls="panel-new" aria-selected="false" tabindex="-1" data-tab="new">New video</button>
+      <button role="tab" id="tab-apps" aria-controls="panel-apps" aria-selected="false" tabindex="-1" data-tab="apps">Apps</button>
+      <button role="tab" id="tab-brand" aria-controls="panel-brand" aria-selected="false" tabindex="-1" data-tab="brand">Brand &amp; slides</button>
+      <button role="tab" id="tab-prompts" aria-controls="panel-prompts" aria-selected="false" tabindex="-1" data-tab="prompts">Prompts</button>
+      <button role="tab" id="tab-settings" aria-controls="panel-settings" aria-selected="false" tabindex="-1" data-tab="settings">Settings</button>
+      <button role="tab" id="tab-admin" aria-controls="panel-admin" aria-selected="false" tabindex="-1" data-tab="admin" hidden>Admin</button>
+      <button role="tab" id="tab-help" aria-controls="panel-help" aria-selected="false" tabindex="-1" data-tab="help">Help</button>
+    </div>
+  </div>
+</header>
+<main id="main" tabindex="-1">
+  <section role="tabpanel" id="panel-videos" aria-labelledby="tab-videos" hidden></section>
+  <section role="tabpanel" id="panel-new" aria-labelledby="tab-new" hidden></section>
+  <section role="tabpanel" id="panel-apps" aria-labelledby="tab-apps" hidden></section>
+  <section role="tabpanel" id="panel-brand" aria-labelledby="tab-brand" hidden></section>
+  <section role="tabpanel" id="panel-prompts" aria-labelledby="tab-prompts" hidden></section>
+  <section role="tabpanel" id="panel-settings" aria-labelledby="tab-settings" hidden></section>
+  <section role="tabpanel" id="panel-admin" aria-labelledby="tab-admin" hidden></section>
+  <section role="tabpanel" id="panel-help" aria-labelledby="tab-help" hidden></section>
+</main>
+<div id="live" class="sr-only" role="status" aria-live="polite"></div>
+<div id="lightbox-root"></div>
+<script src="js/util.js"></script>
+<script src="demo/data.js"></script>
+<script src="demo/mock.js"></script>
+<script src="js/helix.js"></script>
+<script src="js/help.js"></script>
+<script src="js/videos.js"></script>
+<script src="js/live.js"></script>
+<script src="js/detail.js"></script>
+<script src="js/admin.js"></script>
+<script src="js/extras.js"></script>
+<script src="js/guide.js"></script>
+<script src="js/review.js"></script>
+<script src="js/deck.js"></script>
+<script src="js/people.js"></script>
+<script src="js/studio.js"></script>
+<script src="demo/tour.js"></script>
+</body>
+</html>

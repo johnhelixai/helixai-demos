@@ -1,9 +1,10 @@
 'use strict';
 /* Offline demo of the AI Video Production Studio.
    The studio's own pages run unchanged; this file stands in for the server. It replays responses recorded from the
-   real studio, and simulates recording, reading a presentation and rendering. Nothing is sent anywhere and nothing is charged. */
+   real studio, and simulates the three ways of making a video (filming an app, reading a presentation, building a deck from
+   a document) and rendering. Nothing is sent anywhere and nothing is charged. */
 (function () {
-  var DEMO = window.DEMO, SNAP = DEMO.snap, EST = DEMO.est, PREV = DEMO.prev;
+  var DEMO = window.DEMO, SNAP = DEMO.snap, EST = DEMO.est, PREV = DEMO.prev, DOC = window.DEMO_DOC;
   var FILM_SRC = 'V-MXBMVE9U-YUO5', DECK_SRC = 'V-MXD5Y44Y-2E44';
   var copy = function (x) { return JSON.parse(JSON.stringify(x)); };
   var nowIso = function () { return new Date().toISOString(); };
@@ -24,8 +25,10 @@
   window.fileUrl = function (id, kind, dl) { var s = srcOf(id); return 'media/' + s + '/' + (kind === 'cover' ? 'cover.jpg' : kind === 'short-cover' ? 'short-cover.jpg' : kind + '.mp4'); };
   window.capUrl = function (id, cid) { return 'media/' + srcOf(id) + '/' + cid + '.jpg'; };
   var setAttr = Element.prototype.setAttribute;
-  Element.prototype.setAttribute = function (n, val) { if ((n === 'src' || n === 'href') && typeof val === 'string' && val.indexOf('/api/brand/logo') === 0) val = 'img/helixai-logo.png'; return setAttr.call(this, n, val); };
+  Element.prototype.setAttribute = function (n, val) { if ((n === 'src' || n === 'href') && typeof val === 'string' && val.indexOf('/api/brand/logo') === 0) val = 'img/helixai-logo.png'; if ((n === 'src') && typeof val === 'string' && /^\/api\/brand\/kits\/[^/]+\/preview\.png/.test(val)) val = 'img/kit-helixai.png'; if (n === 'href' && typeof val === 'string' && /^\/api\/videos\/.+\/deck\/pptx/.test(val)) val = '#demo-pptx'; return setAttr.call(this, n, val); };
   try { Object.defineProperty(window, 'Notification', { value: undefined, configurable: true }); } catch (e) { /* fine */ }
+
+  document.addEventListener('click', function (e) { var a = e.target.closest && e.target.closest('a[href="#demo-pptx"]'); if (a) { e.preventDefault(); e.stopPropagation(); note('In the studio this downloads the editable PowerPoint deck in your brand kit.'); } }, true);
 
   /* ---- simulations ---- */
   function tick(id) {
@@ -84,6 +87,28 @@
     sims[v.id] = { src: DECK_SRC, phase: 'record', t0: Date.now(), steps: steps, i: 0 };
     return v;
   }
+  // Explain a document: the AI writes the slides, notes and narration from the content; the studio draws the .pptx.
+  // The demo always shows the HelixAI company overview deck as the result.
+  var DOC_FILE = { id: 'DOC-DEMO', kind: 'pdf', filename: 'HelixAI-Consulting-Overview.pdf', pages: 12, words: 3640, chars: 21800, truncated: false, images: [] };
+  function startDoc(body) {
+    var src = snapVideo(DECK_SRC).video, L = Object.assign({}, body.levers || {}), n = src.captures.length;
+    if (L.slides && L.slides !== n) setTimeout(function () { note('In this demo every document gives the same ' + n + '-slide sample deck.'); }, 900);
+    L.slides = n;   // the sample result has this many slides
+    var title = String(body.title || '').trim() || src.title;
+    var v = create(DECK_SRC, { brand: Object.assign({}, src.brand || {}, body.brand_kit ? { kit_name: KIT.name } : {}), title: title, kind: 'deck', prompt: 'Build a ' + n + '-slide deck from "' + DOC_FILE.filename + '" and narrate it', voice: body.voice || 'openai', voice_name: body.voice_name || src.voice_name, app_id: null,
+      source: { kind: 'document', filename: DOC_FILE.filename, pages: DOC_FILE.pages, levers: L, deck_file: 'deck.pptx' } });
+    var steps = [{ t: 0.5, e: { type: 'step', text: 'Reading ' + DOC_FILE.filename + ' (' + DOC_FILE.pages + ' pages, ' + DOC_FILE.words.toLocaleString() + ' words)' } },
+      { t: 1.6, e: { type: 'step', text: 'The deck builder is writing ' + n + ' slides with speaker notes and narration (claude-opus-5-5)' } },
+      { t: 6.5, e: { type: 'say', text: 'Opening on the problem clients face, then the services, the way HelixAI works and the results, closing on the call to action.' } },
+      { t: 8, e: { type: 'step', text: 'Checking every figure on the slides against the document: all found' } },
+      { t: 9, e: { type: 'step', text: 'Drawing the editable deck (.pptx) in the ' + (body.brand_kit ? KIT.name : 'HelixAI') + ' brand kit: logo, colours, cover and slide layouts' } },
+      { t: 10.5, e: { type: 'step', text: 'Turning ' + n + ' slides into pictures' } }];
+    src.captures.forEach(function (c, i) { steps.push({ t: 11 + i * 0.45, e: { type: 'capture', text: c.id + ' · ' + (c.label || 'Slide ' + (i + 1)) } }); });
+    steps.push({ t: 11.5 + n * 0.45, e: { type: 'step', text: 'Deck ready: ' + n + ' slides, each with narration. Check them, then render. You can also download the .pptx and edit it.' } });
+    sims[v.id] = { src: DECK_SRC, phase: 'record', t0: Date.now(), steps: steps, i: 0 };
+    return v;
+  }
+  function docEst(slides, pictures) { return DOC.build[(slides || 10) + '|' + (pictures || DOC.pictures[0])] || DOC.build['10|' + DOC.pictures[0]]; }
   function startRender(id, parts) {
     var v = getV(id), src = srcOf(id), have = snapVideo(src).video.result || {};
     if (!have.short || v.kind === 'deck') parts = 'long';           // only what the studio really rendered can play here
@@ -114,6 +139,14 @@
   }
   var NOT = function (what) { return { status: 400, json: { error: 'This is a demo: ' + what + ' is not run here. In the studio it works as shown.' } }; };
 
+  // Brand kits: the HelixAI Consulting kit, as saved in the studio (its preview is img/kit-helixai.png)
+  var KIT = { id: 'K-HELIXAI', name: 'HelixAI Consulting', saved_at: '2026-12-09T14:31:42.843Z', created_at: '2026-12-09T08:35:20.709Z',
+    brand: { name: 'HelixAI Consulting', logo: 'helixai', position: 'tl', size: 'medium', backing: false, bg: '#1b3a6b', bgl: '#f3f6f9', text: '', tone: 'auto', a: '#156b99', b: '#1b3a6b', theme: 'dark', layout: 'statement' } };
+  var BAL = { set: true, warn_over: 5, out_of_credit: null, amount_set: 50, set_at: nowIso(), spent_since: 0, balance: 50 };
+  var BRIEF_EST = { stage: 'brief-suggest', claude: { script_writer: { model: 'claude-opus-5-5', low: 0.01, high: 0.04 } }, total_low: 0.01, total_high: 0.04, voice: 0, rates_as_of: '2026-12-06', note: 'One short call: the AI reads what the studio knows about the app (and its public page) and suggests a brief. Nothing is recorded.' };
+  var SAMPLE_BRIEF = 'Show the key functions of Meridian CRM for a new sales user. Start on the pipeline board and explain how deals move through the stages. ' +
+    'Open a deal record and show its value, owner and next step. Then show the companies and contacts behind the deals, and finish with the AI agents ' +
+    'that draft follow-ups and flag deals at risk. Friendly and clear, for someone on their first day.';
   function listBody() {
     var tmpl = SNAP['GET /api/videos'].body.videos, keys = Object.keys(tmpl[0] || {});
     var sum = function (v) { var o = {}; keys.forEach(function (k) { o[k] = v[k]; }); o.first_capture = (v.captures && v.captures[0] && v.captures[0].id) || null; return o; };
@@ -128,7 +161,7 @@
     if (p === '/api/auth/me') return { json: { setup_needed: false, user: { id: 1, username: 'admin@example.com', role: 'admin' } } };
     if (p === '/api/auth/logout') { note('Signing out is not part of this demo.'); return { pending: true }; }
     if (m === 'GET' && p === '/api/videos') return { json: listBody() };
-    if (m === 'GET' && p === '/api/status') { var st = copy(SNAP['GET /api/status'].body), r = Object.keys(sims).filter(function (i) { return sims[i].phase === 'render'; })[0]; if (r) { tick(r); if (sims[r].phase === 'render') st.rendering = r; } return { json: st }; }
+    if (m === 'GET' && p === '/api/status') { var st = copy(SNAP['GET /api/status'].body); st.balance = BAL; var r = Object.keys(sims).filter(function (i) { return sims[i].phase === 'render'; })[0]; if (r) { tick(r); if (sims[r].phase === 'render') st.rendering = r; } return { json: st }; }
     if (m === 'GET' && p === '/api/spend') {
       // Spending covers only the videos made in this demo, at the real cost of the recordings they replay
       var sp = made.filter(function (i) { return !gone[i] && vids[i].status === 'done'; }).map(function (i) {
@@ -139,6 +172,21 @@
       return { json: Object.assign({}, SNAP['GET /api/spend'].body, { months: sp.length ? [{ month: mo, claude: sum2('claude'), voice: sum2('voice'), total: sum2('total'), videos: sp.length }] : [], videos: sp }) };
     }
     if (m === 'POST' && p === '/api/estimate') return { json: { estimate: planEst(b || {}) } };
+    // Claude balance in the header, and the camera model choice: shown as a studio would show them
+    if (p === '/api/balance') { if (m !== 'GET') note('This is a demo: the balance is not saved.'); return { json: BAL }; }
+    if (p === '/api/camera-long') { if (m !== 'GET') note('This is a demo: that change is not saved.'); return { json: { rule: { enabled: false, model: '', minutes: 3 }, models: SNAP['GET /api/status'].body.models || [] } }; }
+    if (m === 'GET' && p === '/api/brand/kits') return { json: { kits: [copy(KIT)], in_use: null } };
+    if (/^\/api\/brand\/kits\/[^/]+\/use$/.test(p)) { note('This is a demo: the kit is not saved as the default.'); return { json: { brand: copy(KIT.brand) } }; }
+    if (p === '/api/brief/suggest-estimate') return { json: { estimate: BRIEF_EST } };
+    if (m === 'POST' && p === '/api/brief/suggest') return { delay: 1500, json: { brief: SAMPLE_BRIEF, title: 'Key Functions of Meridian CRM', read_page: false, earlier_screens: 4, why: 'written from the screens earlier videos of this app captured' } };
+    if (m === 'POST' && p === '/api/brief/script') return NOT('reading a demo script from a PDF');
+    // Explain a document
+    if (m === 'POST' && p === '/api/docs/read') { if (b.url) return NOT('reading a web page (choose the sample PDF instead)'); return { delay: 1200, json: { doc: copy(DOC_FILE), estimate: docEst(b.slides), suggest_estimate: DOC.suggest } }; }
+    if (p === '/api/docs/suggest-estimate') return { json: { estimate: Number(u.searchParams.get('chars')) === 24000 ? DOC.suggest24 : DOC.suggest } };
+    if (m === 'POST' && /^\/api\/docs\/[^/]+\/suggest$/.test(p)) return { delay: 1600, json: { suggestion: { audience: 'Operations and digital leaders at mid-sized healthcare and life sciences companies', goal: 'Book a discovery call with HelixAI', cta: 'Book a 30-minute discovery call', use: 'Presented live', lead: 'The problem', why: 'the document is a company overview aimed at buyers of AI and process services' } } };
+    if (/^\/api\/docs\/[^/]+\/estimate$/.test(p)) return { json: { estimate: docEst(+u.searchParams.get('slides'), u.searchParams.get('pictures')) } };
+    if (/^\/api\/docs\/[^/]+\/images\//.test(p)) return { status: 404, json: {} };
+    if (m === 'POST' && p === '/api/videos/doc') { var gd = gate(b, docEst(((b.levers || {}).slides), (b.levers || {}).pictures)); if (gd) return gd; return { delay: 600, json: { video: startDoc(b || {}) } }; }
     if (m === 'GET' && p === '/api/brief/estimate') return { json: EST['GET /api/brief/estimate'] };
     if (m === 'POST' && p === '/api/brief/check') {
       var g = gate(b, EST['GET /api/brief/estimate'].estimate); if (g) return g;
@@ -158,6 +206,7 @@
     if (id && rest === '/estimate') return { json: estFor(id, 'estimate' + (q || '?parts=long')) || estFor(id, 'estimate?parts=long') };
     if (id && rest === '/rewrite-estimate') return { json: estFor(id, 'rewrite-estimate') };
     if (id && rest === '/slides/estimate') return { json: estFor(id, 'slides/estimate') };
+    if (id && rest === '/deck/estimate-build') return { json: { estimate: docEst(+u.searchParams.get('slides'), u.searchParams.get('pictures')) } };
     if (id && rest === '/deck/estimate') return { json: estFor(id, 'deck/estimate' + (q || '?only=all')) };
     if (id && rest === '/slides/add' && m === 'GET') { k = Object.keys(SNAP).filter(function (x) { return /\/slides\/add$/.test(x); })[0]; return { json: k ? SNAP[k].body : {} }; }
     if (id && rest === '/render' && m === 'POST') {
@@ -181,6 +230,7 @@
       return { delay: 1600, json: { index: ci, current: cur, proposed: pr } };
     }
     if (id && /^\/captions\//.test(rest)) return { status: 404, json: {} };
+    if (id && /^\/deck\/(rebuild|replace)$/.test(rest)) return NOT(rest.indexOf('rebuild') >= 0 ? 'rebuilding the deck with the AI' : 'putting back an edited deck');
     if (id && /^\/(rewrite-script|rewrite-card|deck\/narrate|slides\/add|slides\/add\/improve|record|live\/)/.test(rest)) return NOT(rest.indexOf('deck/narrate') >= 0 ? 'AI narration' : rest.indexOf('live') >= 0 ? 'the live browser' : rest.indexOf('record') >= 0 ? 'recording again' : 'this AI step');
     if (id && /^\/versions\/\d+\/restore$/.test(rest)) { var vv = getV(id), i = +rest.split('/')[2]; if (vv.versions && vv.versions[i]) vv.topic = copy(vv.versions[i].topic); return { json: { video: copy(vv) } }; }
     if (p === '/api/brand/preview') return { blob: PREV.brand };

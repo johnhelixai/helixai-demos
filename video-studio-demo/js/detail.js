@@ -49,6 +49,8 @@ function updateDetail(prevStatus) {
     var tryText = v.kind === 'deck'
       ? (v.topic && (v.topic.cards || []).length
         ? h('p', { class: 'small' }, 'What to try: your slides and narration are kept, so press ', h('strong', { text: 'Render' }), ' on the Render tab to try again. If it fails the same way, re-word the slide the message points to. Check the voice keys in ', h('a', { href: '#settings', text: 'Settings' }), '.')
+        : (v.source && v.source.kind === 'document')
+          ? h('p', { class: 'small' }, 'What to try: the deck could not be built from the content. The Activity tab gives the reason. Check the PDF has selectable text (not a scan) and the AI key in ', h('a', { href: '#settings', text: 'Settings' }), ', then start again from ', h('a', { href: '#new', text: 'New video' }), ' > Explain a document.')
         : h('p', { class: 'small' }, 'What to try: the presentation could not be read. Check it opens in PowerPoint or Google Slides (a Google link must be shared as "Anyone with the link"), then start again from ', h('a', { href: '#new', text: 'New video' }), ' > Narrate a presentation.'))
       : h('p', { class: 'small' }, 'What to try: use ', h('strong', { text: 'Re-record' }), ' to start again; check the app is reachable on the ', h('a', { href: '#apps', text: 'Apps' }), ' tab; check the model key and voices in ', h('a', { href: '#settings', text: 'Settings' }), '.');
     e.alert.appendChild(h('div', { class: 'msg error big', role: 'alert' }, h('strong', { text: 'This video failed.' }),
@@ -145,6 +147,9 @@ function renderRerec() {
     h('label', { class: 'radio' }, rMan, h('span', null, h('strong', { text: 'I\'ll walk through it myself' }))));
   var start = h('input', { type: 'text', placeholder: 'Leave blank to use the original address', autocomplete: 'off', spellcheck: 'false' });
   var startField = field('Start page (optional)', start); startField.hidden = true;
+  var cam = h('select'); cam.appendChild(h('option', { value: '', text: 'Automatic (the Prompts tab setting)' }));
+  api('/camera-long').then(function (r) { (r.models || []).forEach(function (m) { var o = h('option', { value: m.id, text: m.label + (m.note ? ' - ' + m.note : '') }); if (m.id === v.camera_model) o.selected = true; cam.appendChild(o); }); }).catch(function () {});
+  var camField = field('AI model that drives the app', cam, 'Most of the cost of a long AI walkthrough. Sonnet costs about half of Opus.');
   var warn = h('p', { class: 'warn-t' });
   var go = btn('Start re-recording', 'primary', function () {
     var nCaps = (D.video.captures || []).length;
@@ -155,26 +160,26 @@ function renderRerec() {
     }
     go.disabled = true; clear(err);
     var manual = rMan.checked;
-    var est = manual ? Promise.resolve(null) : api('/estimate', { method: 'POST', body: { mode: 'ai', length_s: +len.value, voice: vo.value } }).then(function (r) { return r.estimate; });
+    var est = manual ? Promise.resolve(null) : api('/estimate', { method: 'POST', body: { mode: 'ai', length_s: +len.value, voice: vo.value, camera_model: cam.value || null } }).then(function (r) { return r.estimate; });
     est.then(function (e) {
       if (manual) {
         var ob = { prompt: pr.value.trim(), length_s: +len.value, voice: vo.value, app_id: appSel.value || undefined }; if (start.value.trim()) ob.url = start.value.trim();
         return api('/videos/' + encodeURIComponent(D.id) + '/live/open', { method: 'POST', body: ob });
       }
-      return withCost(e, { title: 'Record this video again?', yes: 'Re-record' }, function (c) { return api('/videos/' + encodeURIComponent(D.id) + '/record', { method: 'POST', body: { prompt: pr.value.trim(), length_s: +len.value, voice: vo.value, app_id: appSel.value || undefined, confirm_cost: !!c } }); });
+      return withCost(e, { title: 'Record this video again?', yes: 'Re-record' }, function (c) { return api('/videos/' + encodeURIComponent(D.id) + '/record', { method: 'POST', body: { prompt: pr.value.trim(), length_s: +len.value, voice: vo.value, app_id: appSel.value || undefined, camera_model: cam.value || null, confirm_cost: !!c } }); });
     }).then(function (r) {
       if (r && r.cancelled) { go.disabled = false; return; }
       D.rr = false; D.dirty = false; D.key = null; D.logLen = -1; loadDetail();
     }).catch(function (er) { go.disabled = false; err.appendChild(msgBox('error', er.message)); });
   });
   function sync() {
-    var m = rMan.checked; startField.hidden = !m;
+    var m = rMan.checked; startField.hidden = !m; camField.hidden = m;
     warn.textContent = m ? 'This replaces the current captures and script. Opening the live browser is free; the model is used when you press Finish.' : 'This replaces the current captures and script, and uses the model again.';
     go.textContent = m ? 'Open the live browser' : 'Start re-recording';
   }
   rAi.addEventListener('change', sync); rMan.addEventListener('change', sync); sync();
   box.appendChild(h('div', { class: 'card sec' }, h('h2', { text: 'Re-record' }), warn, method, appField, startField,
-    field('Prompt', pr), h('div', { class: 'row2' }, field('Length', len), field('Voice', vo)), err,
+    field('Prompt', pr), h('div', { class: 'row2' }, field('Length', len), field('Voice', vo)), camField, err,
     h('div', { class: 'row' }, go, btn('Cancel', '', function () { D.rr = false; renderRerec(); }))));
 }
 
@@ -424,9 +429,17 @@ function renderRender() {
   else if (D.dirty) { var wm = msgBox('warn', 'You have unsaved changes to the narration. Save them, then render.'); var sv = btn('Save changes now', 'primary', function () { var real = D.el.script.querySelector('.save-row button'); if (real) { sv.disabled = true; sv.textContent = 'Saving...'; real.click(); } }); wm.appendChild(h('div', { class: 'row' }, sv)); msg.appendChild(wm); }
   var bk = v.brand && v.brand.position ? (v.brand.theme === 'dark' ? 'Dark' : 'Light') + ' slides, logo ' + (POS_LABEL[v.brand.position] || '').toLowerCase() + '.' : 'Made before the brand kit; it uses today\'s kit when rendered.';
   var look = h('div', { class: 'row look' }, h('span', { class: 'muted small', text: 'Look: ' + bk }), btn('Use the current brand kit', 'small', function () {
-    api('/brand').then(function (x) { var p = x.brand; return api('/videos/' + encodeURIComponent(D.id) + '/script', { method: 'PUT', body: { brand: { logo: p.logo, position: p.position, size: p.size, backing: p.backing, tone: p.tone, bg: p.bg, bgl: p.bgl, text: p.text || '', a: p.a, b: p.b, theme: p.theme, layout: p.layout } } }); }).then(function () { say('Brand kit applied'); loadDetail(); }).catch(function (er) { msg.appendChild(msgBox('error', er.message)); });
+    api('/brand').then(function (x) { var p = x.brand; return api('/videos/' + encodeURIComponent(D.id) + '/script', { method: 'PUT', body: { brand: { logo: p.logo, logo_ref: p.logo_ref || '', cover_ref: p.cover_ref || '', position: p.position, size: p.size, backing: p.backing, tone: p.tone, bg: p.bg, bgl: p.bgl, text: p.text || '', a: p.a, b: p.b, theme: p.theme, layout: p.layout } } }); }).then(function () { say('Brand kit applied'); loadDetail(); }).catch(function (er) { msg.appendChild(msgBox('error', er.message)); });
   }), h('a', { class: 'small', href: '#brand', text: 'Edit the brand kit' }));
-  b.appendChild(look); if (v.kind !== 'deck') b.appendChild(radios); b.appendChild(costSlot); b.appendChild(h('div', { class: 'row stickybar' }, go)); b.appendChild(msg);
+  var vk = kitPicker('Use a saved brand kit for this video', ' '), vkGo = btn('Apply the kit', 'small', function () {
+    if (!vk.value()) { msg.appendChild(msgBox('error', 'Pick a saved kit first.')); return; }
+    vkGo.disabled = true;
+    api('/videos/' + encodeURIComponent(D.id) + '/script', { method: 'PUT', body: { brand_kit: vk.value() } }).then(function () { say('Brand kit applied'); loadDetail(); }).catch(function (er) { vkGo.disabled = false; msg.appendChild(msgBox('error', er.message)); });
+  });
+  if (v.brand && v.brand.kit_name) look.firstChild.textContent += ' Brand kit: ' + v.brand.kit_name + '.'; if (v.brand && v.brand.cover_ref) look.firstChild.textContent += ' Opens on the kit’s cover.';
+  vk.select.addEventListener('change', function () { vkGo.hidden = !vk.value(); }); vkGo.hidden = true;
+  var vkRow = h('div', { class: 'row look' }, vk.el, vkGo);
+  b.appendChild(look); b.appendChild(vkRow); if (v.kind !== 'deck') b.appendChild(radios); b.appendChild(costSlot); b.appendChild(h('div', { class: 'row stickybar' }, go)); b.appendChild(msg);
   refreshRenderCost();
   if (v.progress && v.progress.steps && v.progress.steps.length) b.appendChild(stepList(v.progress.steps));
 }

@@ -92,13 +92,12 @@ var NewVideo = {
     var p = document.getElementById('panel-new'); clear(p);
     p.appendChild(h('div', { class: 'page-head' }, h('h1', { text: 'New video' })));
     if (S.status && !S.status.model_key) p.appendChild(msgBox('error', 'No Claude key is set yet, so planning and recording will fail. ' + (S.me && S.me.role === 'admin' ? 'Paste it under Admin > AI keys.' : 'Ask an admin to add it under Admin > AI keys.')));
-    var nvTabs = h('div', { class: 'vtabs', role: 'tablist', 'aria-label': 'What to make' }), deckWrap = h('div', { role: 'tabpanel' }), appWrap = h('div', { role: 'tabpanel' });
-    var nvKinds = [['app', 'Film an app', appWrap], ['deck', 'Narrate a presentation', deckWrap]], nvBtns = {};
+    var nvTabs = h('div', { class: 'vtabs', role: 'tablist', 'aria-label': 'What to make' }), deckWrap = h('div', { role: 'tabpanel' }), docWrap = h('div', { role: 'tabpanel' }), appWrap = h('div', { role: 'tabpanel' });
+    var nvKinds = [['app', 'Film an app', appWrap], ['deck', 'Narrate a presentation', deckWrap], ['doc', 'Explain a document', docWrap]], nvBtns = {};
     function nvShow(k) { try { sessionStorage.setItem('newKind', k); } catch (e) {} nvKinds.forEach(function (t) { var on = t[0] === k; nvBtns[t[0]].setAttribute('aria-selected', on ? 'true' : 'false'); nvBtns[t[0]].tabIndex = on ? 0 : -1; nvBtns[t[0]].className = on ? 'on' : ''; t[2].hidden = !on; }); }
     nvKinds.forEach(function (t) { var b = h('button', { type: 'button', role: 'tab', text: t[1] }); b.addEventListener('click', function () { nvShow(t[0]); }); nvBtns[t[0]] = b; nvTabs.appendChild(b); });
-    p.appendChild(nvTabs); p.appendChild(appWrap); p.appendChild(deckWrap); Deck.card(deckWrap);
-    var layout = h('div', { class: 'two' });
-    var form = h('form', { class: 'card form', novalidate: 'novalidate' });
+    p.appendChild(nvTabs); p.appendChild(appWrap); p.appendChild(deckWrap); p.appendChild(docWrap); Deck.card(deckWrap); Doc.card(docWrap);
+    var form = h('form', { class: 'card form wizard appcard', novalidate: 'novalidate' });
     var errBox = h('div', { class: 'errslot' });
 
     var WEB = '__web';
@@ -140,6 +139,37 @@ var NewVideo = {
     var prompt = h('textarea', { rows: '6', required: 'required', minlength: '20', placeholder: 'Describe the video: which screens to show, in what order, who it is for, and the tone. For example: "Show how a faxed update arrives, is matched, and then reviewed. Audience: network team. Calm, plain English."' });
     var pf = field('What should the video show?', prompt, 'At least 20 characters. The more specific the screens and audience, the better the result.');
     var pfLabel = pf.querySelector('label');
+    // A demo script (PDF or .txt): its text is put into the brief box itself, so the person sees and can edit exactly what the
+    // camera operator and the script writer will follow
+    var script = null, scriptBlock = '', scriptIn = h('input', { type: 'file', accept: '.pdf,application/pdf,.txt,.md,text/plain', 'aria-label': 'Demo script file' }), scriptOut = h('div', { 'aria-live': 'polite' });
+    var scriptField = field('Demo script (optional)', scriptIn, 'A PDF (or .txt) of the demo script: the screens, the order and what to say. Its text goes into the brief above, where you can edit it. Reading it is free.');
+    function fullBrief() { return prompt.value.trim(); }
+    function paintScript() {
+      clear(scriptOut); scriptField.hidden = !!script; if (!script) return;
+      var rm = btn('Remove', 'small', function () {
+        // take the script back out of the brief, if it is still there as it was put in
+        var t = prompt.value; if (scriptBlock && t.indexOf(scriptBlock) >= 0) prompt.value = t.replace(scriptBlock, '').trim();
+        script = null; scriptBlock = ''; scriptIn.value = ''; fitKey = ''; prompt.dispatchEvent(new Event('input', { bubbles: true })); paintScript(); say('Demo script removed from the brief');
+      });
+      scriptOut.appendChild(h('div', { class: 'card sec scriptcard' },
+        h('div', { class: 'row' }, h('strong', { text: 'Demo script: ' + script.filename }), h('span', { class: 'muted small', text: (script.pages ? script.pages + ' page' + (script.pages === 1 ? '' : 's') + ', ' : '') + script.words.toLocaleString() + ' words' + (script.truncated ? ' (long: only the first part was added)' : '') + '. Added to the brief above: edit it there.' }), rm)));
+    }
+    function readScript(f) {
+      clear(scriptOut); if (!f) return;
+      if (f.size > 20 * 1024 * 1024) { scriptOut.appendChild(msgBox('error', 'That file is larger than 20 MB.')); return; }
+      scriptOut.appendChild(h('p', { class: 'muted small', text: 'Reading ' + f.name + '…' }));
+      Doc.readFile(f).then(function (b64) { return api('/brief/script', { method: 'POST', body: { file_base64: b64, filename: f.name } }); })
+        .then(function (r) {
+          var t = prompt.value.trim();
+          if (scriptBlock && t.indexOf(scriptBlock) >= 0) t = t.replace(scriptBlock, '').trim();   // a second script replaces the first
+          script = r; scriptBlock = 'Follow this demo script (' + r.filename + '), screen by screen and in order. Use its wording for the narration where it gives one.\n\n' + r.text;
+          prompt.value = (t ? t + '\n\n' : '') + scriptBlock;
+          fitKey = ''; prompt.dispatchEvent(new Event('input', { bubbles: true })); paintScript();
+          prompt.rows = 14; prompt.scrollTop = 0; say('Demo script added to the brief');
+        })
+        .catch(function (er) { scriptIn.value = ''; clear(scriptOut).appendChild(msgBox('error', er.message)); });
+    }
+    scriptIn.addEventListener('change', function () { readScript(scriptIn.files && scriptIn.files[0]); });
     var ex = h('div', { class: 'examples' }, h('span', { class: 'muted', text: 'Try an example:' }));
     NewVideo.examples.forEach(function (t, i) { ex.appendChild(btn('Example ' + (i + 1), 'small', function () { prompt.value = t; prompt.focus(); }, { title: t })); });
 
@@ -162,6 +192,7 @@ var NewVideo = {
     var useDef = h('input', { type: 'checkbox', checked: true, id: uid('cb') });
     function sync() { ca.disabled = cb.disabled = useDef.checked; }
     useDef.addEventListener('change', sync); sync();
+    var kitPick = kitPicker();
     var brand = h('fieldset', { class: 'brand' }, h('legend', { text: 'Brand colours (optional)' }),
       h('label', { class: 'inl' }, h('input', { type: 'checkbox', checked: true, id: useDef.id, onchange: function () { useDef.checked = this.checked; sync(); } }), ' Use the brand kit (logo, colours and slide look from Brand & slides)'),
       h('div', { class: 'row' }, h('label', { class: 'inl' }, 'Accent ', ca), h('label', { class: 'inl' }, 'Deep ', cb)));
@@ -172,11 +203,21 @@ var NewVideo = {
     function goText() { return rMan.checked ? 'Open the live browser' : 'Plan and record'; }
     var costSlot = h('div', { class: 'costslot', 'aria-live': 'polite' });
     function refreshCost() {
-      api('/estimate', { method: 'POST', body: { mode: rMan.checked ? 'manual' : 'ai', length_s: +len.value, voice: voice.value } }).then(function (r) {
+      api('/estimate', { method: 'POST', body: { mode: rMan.checked ? 'manual' : 'ai', length_s: +len.value, voice: voice.value, camera_model: camSel.value || null } }).then(function (r) {
         NewVideo.est = r.estimate; clear(costSlot).appendChild(costPanel(r.estimate, rMan.checked ? 'Estimated cost (Claude writes the script when you press Finish)' : 'Estimated cost to plan and record'));
       }).catch(function () {});
     }
     len.addEventListener('change', refreshCost); voice.addEventListener('change', refreshCost);
+    // Which model drives the app (AI walkthroughs only). Automatic follows the Prompts tab, including its rule for long videos.
+    var camSel = select([{ value: '', label: 'Automatic (the Prompts tab setting)' }], '');
+    var camField = field('AI model that drives the app', camSel);
+    camField.appendChild(h('p', { class: 'muted small', text: 'The camera operator re-reads the app on every step, so it is most of the cost of a long video. Sonnet costs about half of Opus.' }));
+    api('/camera-long').then(function (r) {
+      (r.models || []).forEach(function (m) { camSel.appendChild(h('option', { value: m.id, text: m.label + (m.note ? ' - ' + m.note : '') })); });
+      var rule = r.rule || {};
+      if (rule.enabled) camSel.options[0].textContent = 'Automatic (' + rule.model.replace('claude-', '').replace(/-/g, ' ') + ' from ' + rule.minutes + ' minutes, as set on the Prompts tab)';
+    }).catch(function () {});
+    camSel.addEventListener('change', refreshCost);
 
     // The form is shown one short step at a time (with a link to see it all at once). Every field and the submit handler below are the same as before.
     var sumBox = h('dl', { class: 'nstep-sum', 'aria-live': 'polite' });
@@ -186,22 +227,24 @@ var NewVideo = {
       row('What to film', appSel.value === WEB ? (site.value.trim() || '(type the address)') : appSel.options[appSel.selectedIndex].text);
       row('How it is captured', rMan.checked ? 'You walk through it yourself in a live browser' : 'The AI walks through it');
       row('What the video shows', prompt.value.trim().length > 180 ? prompt.value.trim().slice(0, 180) + '\u2026' : (prompt.value.trim() || '(not written yet)'));
+      if (script) row('Demo script', script.filename + ' (' + script.words.toLocaleString() + ' words)');
       row('Length and voice', len.options[len.selectedIndex].text + ', ' + voice.options[voice.selectedIndex].text);
+      if (!rMan.checked && camSel.value) row('AI model', camSel.options[camSel.selectedIndex].text.split(' - ')[0]);
       if (title.value.trim()) row('Title', title.value.trim());
     }
     // Ask the AI whether this brief fits the chosen app, before anything is recorded
     var fitOut = h('div', { 'aria-live': 'polite' }), fitOk = false, fitBusy = false, fitKey = '';
-    var fitKeyNow = function () { return (appSel.value === WEB ? 'web:' + site.value.trim() : 'app:' + appSel.value) + '|' + prompt.value.trim(); };
+    var fitKeyNow = function () { return (appSel.value === WEB ? 'web:' + site.value.trim() : 'app:' + appSel.value) + '|' + fullBrief(); };
     // Asks the AI whether the brief is usable and fits the app. Resolves with the verdict, or null if cancelled or it failed (the message is shown).
     function fitRun() {
-      var text = prompt.value.trim(), id = appSel.value; clear(fitOut);
+      var text = fullBrief(), id = appSel.value; clear(fitOut);
       if (text.length < 20) { fitOut.appendChild(msgBox('error', 'Write the brief first (at least 20 characters), then check it.')); return Promise.resolve(null); }
       if (id !== WEB && !id) { fitOut.appendChild(msgBox('error', 'Choose the app first (step 1).')); return Promise.resolve(null); }
       var body = id === WEB ? { prompt: text, site: site.value.trim() } : { prompt: text, app_id: id };
       fitBusy = true; fitBtn.disabled = true; nNext.disabled = true; fitBtn.textContent = 'Checking\u2026'; nNext.textContent = 'Checking\u2026';
       var send = function () { return api('/brief/check', { method: 'POST', body: Object.assign({ confirm_cost: true }, body) }); };
       var run = fitOk ? send() : api('/brief/estimate').then(function (e) { return withCost(e.estimate, { title: 'Check the brief with the AI?', yes: 'Check it' }, send); });
-      var done = function () { fitBusy = false; fitBtn.disabled = false; nNext.disabled = false; fitBtn.textContent = 'Check this fits the app'; nNext.textContent = 'Next'; };
+      var done = function () { fitBusy = false; fitBtn.disabled = false; nNext.disabled = false; fitBtn.textContent = 'Check this fits the app'; nNext.textContent = nNextText(); };
       return run.then(function (r) { done(); if (!r || r.cancelled) return null; fitOk = true; return r; })
         .catch(function (er) { done(); fitOut.appendChild(msgBox('error', 'The brief could not be checked: ' + er.message + ' You can still continue.')); fitOut.appendChild(h('div', { class: 'row' }, btn('Continue without checking', 'small', function () { fitKey = fitKeyNow(); clear(fitOut); fitGo(); }))); return null; });
     }
@@ -225,22 +268,54 @@ var NewVideo = {
       } else if (r.fits === 'yes') keep();
       if (!r.earlier_screens && appSel.value !== WEB) fitOut.appendChild(h('p', { class: 'small muted', text: 'No earlier video has filmed this app, so the check went on its name, address and notes only.' }));
     }
-    var fitBtn = btn('Check this fits the app', 'small', function () { fitRun().then(function (r) { if (r) fitShow(r, false); }); });
+    var fitBtn = btn('Check this fits the app', 'small', function () { fitRun().then(function (r) { if (r) fitShow(r, r.fits !== 'yes'); }); });
     prompt.addEventListener('input', function () { fitKey = ''; });
+    var next = h('div', { class: 'wiznext' });
+    // Let the AI suggest a brief from what the studio knows about the app (and its public page). Priced; ticked on step 1 = agreed.
+    var sugOn = h('input', { type: 'checkbox', checked: 'checked' }), sugCost = h('span', { class: 'muted' }), sugMax = 0, sugSeq = 0, lastSug = '';
+    var sugOpt = h('label', { class: 'inl sugopt' }, sugOn, ' Then let the AI suggest a brief from what it knows about this app', sugCost);
+    api('/brief/suggest-estimate').then(function (r) { sugMax = r.estimate.total_high; sugCost.textContent = ' (about ' + moneyRange(r.estimate.total_low, r.estimate.total_high) + ')'; }).catch(function () {});
+    var sugMsg = h('div', { class: 'sugmsg', 'aria-live': 'polite' });
+    function sugAllowed() { var t = prompt.value.trim(); return !t || t === lastSug; }
+    function suggestRun(confirm) {
+      var id = appSel.value, seq = ++sugSeq, body = id === WEB ? { site: site.value.trim() } : { app_id: id };
+      body.confirm_cost = confirm || true; sugBtn.disabled = true;
+      clear(sugMsg).appendChild(h('p', { class: 'muted small', text: 'The AI is reading what the studio knows about ' + (id === WEB ? (site.value.trim() || 'the website') : appSel.options[appSel.selectedIndex].text) + ' to suggest a brief… You can start typing instead.' }));
+      return api('/brief/suggest', { method: 'POST', body: body }).then(function (r) {
+        sugBtn.disabled = false; if (seq !== sugSeq) return;
+        if (!sugAllowed()) { clear(sugMsg).appendChild(msgBox('ok', 'A suggested brief is ready, but you have started your own. ')); sugMsg.firstChild.appendChild(btn('Use the suggestion instead', 'small', function () { useIt(r); })); return; }
+        useIt(r);
+      }).catch(function (er) { sugBtn.disabled = false; if (seq === sugSeq) clear(sugMsg).appendChild(msgBox('warn', 'No suggestion this time (' + er.message + '). Write the brief yourself; the examples below can help.')); });
+    }
+    function useIt(r) {
+      prompt.value = r.brief; lastSug = r.brief; prompt.dispatchEvent(new Event('input', { bubbles: true }));
+      if (r.title && !title.value.trim()) title.value = r.title;
+      fitKey = fitKeyNow();   // written from the same facts the check uses, so Next does not pay to check it again; any edit clears this
+      clear(sugMsg).appendChild(msgBox('ok', 'Suggested from ' + (r.read_page ? 'its web page' + (r.earlier_screens ? ' and earlier videos' : '') : r.earlier_screens ? 'the screens earlier videos captured' : 'its name and notes only, so check it') + (r.why ? ': ' + r.why : '.') + ' Edit anything.'));
+    }
+    var sugBtn = btn('Suggest a brief', 'small', function () {
+      api('/brief/suggest-estimate').then(function (r) { return withCost(r.estimate, { title: 'Suggest a brief with the AI?', yes: 'Suggest' }, function (c) { return suggestRun(c ? r.estimate.total_high : 0); }); })
+        .catch(function (er) { clear(sugMsg).appendChild(msgBox('error', er.message)); });
+    });
     var NSTEPS = [
-      { t: 'What to film', els: [method, appField, signWarn, siteField, startField] },
-      { t: 'What to show', els: [pf, histWrap, ex, h('div', { class: 'row' }, fitBtn), fitOut] },
-      { t: 'Voice and look', els: [h('div', { class: 'row2' }, field('Target length', len), field('Voice', voice)), vname.el, brand, field('Title (optional)', title)] },
-      { t: 'Check and start', els: [h('p', { class: 'muted', text: 'Check your choices. Nothing is spent until you confirm the price.' }), sumBox, costSlot, errBox, h('div', { class: 'stickybar' }, go)] }
+      { t: 'App', h: 'Which app or website?', p: 'The studio opens it in a browser and records the screens. The AI can walk through it, or you can.', els: [method, appField, signWarn, siteField, startField, sugOpt] },
+      { t: 'Brief', h: 'What goes in the video?', p: 'Name the screens, the order, the audience and the tone. The AI checks the brief fits the app before anything is recorded.', els: [sugMsg, pf, scriptField, scriptOut, histWrap, ex, h('div', { class: 'row' }, fitBtn, sugBtn), fitOut] },
+      { t: 'Voice and look', h: 'Who speaks, and in which brand?', p: null, els: [h('div', { class: 'row2' }, field('Target length', len), field('Voice', voice)), camField, vname.el, kitPick.el, brand, field('Title (optional)', title)] },
+      { t: 'Start', h: 'Review and start', p: 'Nothing is spent until you confirm the price.', els: [h('div', { class: 'card sec docsumcard' }, h('strong', { text: 'What will be made' }), sumBox), next, costSlot, errBox, h('div', { class: 'row wiznav' }, go)] }
     ];
-    var nCur = 0, nAll = false, nBar = h('ol', { class: 'nsteps', 'aria-label': 'Steps' }), nBack = btn('Back', '', function () { nShow(nCur - 1); }), nNext = btn('Next', 'primary', function () { nTry(); });
-    var nBoxes = NSTEPS.map(function (x) { return h('div', { class: 'nstep', 'aria-label': x.t }, x.els); });
+    var nCur = 0, nMax = 0, nAll = false, nBar = h('ol', { class: 'wizsteps', 'aria-label': 'Steps' }), nBack = btn('Back', '', function () { nShow(nCur - 1); }), nNext = btn('Next', 'primary', function () { nTry(); });
+    var nBoxes = NSTEPS.map(function (x) { return h('section', { class: 'nstep wizpanel', 'aria-label': x.h }, h('h3', { text: x.h }), x.p ? h('p', { class: 'muted small', text: x.p }) : null, x.els); });
+    function nNextText() { return nCur < NSTEPS.length - 1 ? 'Next: ' + NSTEPS[nCur + 1].t.toLowerCase() : 'Next'; }
     var nMsg = h('div', { role: 'alert' });
     var nAllLink = btn('Show everything on one page', 'small', function () { nAll = !nAll; nAllLink.textContent = nAll ? 'Show one step at a time' : 'Show everything on one page'; nShow(nCur); });
     function nShow(i) {
-      nCur = Math.max(0, Math.min(NSTEPS.length - 1, i)); clear(nMsg);
+      nCur = Math.max(0, Math.min(NSTEPS.length - 1, i)); nMax = Math.max(nMax, nCur); clear(nMsg);
       nBoxes.forEach(function (b, k) { b.hidden = !nAll && k !== nCur; });
-      clear(nBar); NSTEPS.forEach(function (x, k) { nBar.appendChild(h('li', { class: k === nCur ? 'cur' : (k < nCur ? 'done' : ''), 'aria-current': k === nCur ? 'step' : null }, h('span', { text: k < nCur ? '\u2713' : String(k + 1) }), x.t)); });
+      clear(nBar); NSTEPS.forEach(function (x, k) {
+        var b = h('button', { type: 'button', class: 'wizstep ' + (k === nCur ? 'now' : k <= nMax ? 'done' : 'todo'), 'aria-current': k === nCur ? 'step' : null, disabled: k > nMax ? '' : null }, h('span', { class: 'wiznum', text: String(k + 1) }), h('span', { text: x.t }));
+        b.addEventListener('click', function () { nShow(k); }); nBar.appendChild(h('li', null, b));
+      });
+      if (!fitBusy) nNext.textContent = nNextText();
       nBar.hidden = nAll; nBack.hidden = nAll || nCur === 0; nNext.hidden = nAll || nCur === NSTEPS.length - 1;
       if (nCur === NSTEPS.length - 1 || nAll) summary();
       if (!nAll) { var f = nBoxes[nCur].querySelector('textarea, input:not([type=radio]):not([type=hidden]), select'); if (f && nCur > 0) f.focus({ preventScroll: true }); }
@@ -248,23 +323,24 @@ var NewVideo = {
     function nTry() {
       clear(nMsg);
       if (nCur === 0 && appSel.value === WEB && !site.value.trim()) { nMsg.appendChild(msgBox('error', 'Type the website address, or pick one of your apps.')); site.focus(); return; }
-      if (nCur === 1 && prompt.value.trim().length < 20) { nMsg.appendChild(msgBox('error', 'Write at least 20 characters about what the video should show. A sentence on the screens, the audience and the tone is enough. The example buttons fill one in.')); prompt.focus(); return; }
+      if (nCur === 0 && sugOn.checked && sugAllowed()) suggestRun(sugMax);
+      if (nCur === 1 && fullBrief().length < 20) { nMsg.appendChild(msgBox('error', 'Write at least 20 characters about what the video should show. A sentence on the screens, the audience and the tone is enough. The example buttons fill one in.')); prompt.focus(); return; }
       // Step 2: the brief must be usable and fit the app before the person goes on (not needed when they drive the browser themselves)
       if (nCur === 1 && !rMan.checked && fitKey !== fitKeyNow()) {
         if (fitBusy) return;
-        fitRun().then(function (r) { if (!r) return; if (r.fits === 'yes') { fitShow(r, false); nShow(nCur + 1); } else { fitShow(r, true); nMsg.appendChild(msgBox('error', 'Next stopped here. Fix the brief or the app, or continue anyway.')); } });
+        fitRun().then(function (r) { if (!r) return; if (r.fits === 'yes') { fitShow(r, false); nShow(nCur + 1); } else { fitShow(r, true); nMsg.appendChild(msgBox('error', 'The AI check says the brief is not ready (see its notes above). Fix the brief, or continue anyway if you know better.')); nMsg.appendChild(h('div', { class: 'row' }, btn('Continue anyway', 'small danger-o', function () { fitKey = fitKeyNow(); clear(nMsg); clear(fitOut); fitGo(); }))); } });
         return;
       }
       nShow(nCur + 1);
     }
-    form.appendChild(nBar); nBoxes.forEach(function (b) { form.appendChild(b); });
-    form.appendChild(nMsg); form.appendChild(h('div', { class: 'nstep-nav' }, nBack, nNext, nAllLink));
+    form.appendChild(h('h2', { text: 'Film an app' })); form.appendChild(nBar); nBoxes.forEach(function (b) { form.appendChild(b); });
+    form.appendChild(nMsg); form.appendChild(h('div', { class: 'row wiznav nstep-nav' }, nBack, nNext, h('span', { class: 'grow' }), nAllLink));
     form.addEventListener('submit', function (e) { if (!nAll && nCur < NSTEPS.length - 1) { e.preventDefault(); e.stopImmediatePropagation(); nTry(); } });
     nShow(0);
 
     form.addEventListener('submit', function (e) {
       e.preventDefault(); clear(errBox);
-      var text = prompt.value.trim();
+      var text = fullBrief();
       var isWeb = appSel.value === WEB, manual = rMan.checked;
       if (isWeb && !site.value.trim()) { errBox.appendChild(msgBox('error', 'Type the website address.')); site.focus(); return; }
       if (text.length < 20) { errBox.appendChild(msgBox('error', 'Please write at least 20 characters in the prompt.')); prompt.focus(); return; }
@@ -280,11 +356,13 @@ var NewVideo = {
         return;
       }
       var body = { mode: manual ? 'manual' : 'ai', prompt: text, length_s: +len.value, voice: voice.value };
+      if (!manual && camSel.value) body.camera_model = camSel.value;
       if (isWeb) body.website = site.value.trim(); else body.app_id = appSel.value;
       if (manual && start.value.trim()) body.start_url = start.value.trim();
       if (title.value.trim()) body.title = title.value.trim();
       Object.assign(body, vname.body(voice.value));
       if (!useDef.checked) { body.brand_a = ca.value; body.brand_b = cb.value; }
+      if (kitPick.value()) body.brand_kit = kitPick.value();
       go.disabled = true; Extras.notify.ask();
       var send = function (c) { if (!manual) body.confirm_cost = !!c; return api('/videos', { method: 'POST', body: body }); };
       (manual ? send() : withCost(NewVideo.est || { total_high: 0 }, { title: 'Start the AI walkthrough?', yes: 'Plan and record' }, send)).then(function (r) {
@@ -293,14 +371,14 @@ var NewVideo = {
       }).catch(function (er) { errBox.appendChild(msgBox('error', er.message)); go.disabled = false; go.textContent = goText(); });
     });
 
-    var next = h('aside', { class: 'card next' });
+
     function syncForm() {
       var manual = rMan.checked, isWeb = appSel.value === WEB;
-      siteField.hidden = !isWeb; startField.hidden = !manual;
+      siteField.hidden = !isWeb; startField.hidden = !manual; camField.hidden = manual;
       pfLabel.textContent = manual ? 'What should the video explain? (the script is written from what you do)' : 'What should the video show?';
       if (!go.disabled) go.textContent = goText();
       refreshCost();
-      clear(next); next.appendChild(h('h2', { text: 'What happens next' }));
+      clear(next); next.appendChild(h('strong', { text: 'What happens next' }));
       if (manual) {
         next.appendChild(h('ol', { class: 'steps' },
           h('li', null, h('strong', { text: 'Walk through it. ' }), 'The studio opens a real browser and shows it on screen. Click, type and scroll as you normally would. Each click is captured automatically.'),
@@ -320,6 +398,6 @@ var NewVideo = {
     rAi.addEventListener('change', syncForm); rMan.addEventListener('change', syncForm); appSel.addEventListener('change', syncForm);
     rAi.addEventListener('change', checkSignin); rMan.addEventListener('change', checkSignin); appSel.addEventListener('change', checkSignin);
     syncForm(); checkSignin();
-    layout.appendChild(form); layout.appendChild(next); appWrap.appendChild(layout); var nvK = "app"; try { nvK = sessionStorage.getItem("newKind") || "app"; } catch (e) {} nvShow(nvK === "deck" ? "deck" : "app");
+    appWrap.appendChild(form); var nvK = "app"; try { nvK = sessionStorage.getItem("newKind") || "app"; } catch (e) {} nvShow(nvK === "deck" || nvK === "doc" ? nvK : "app");
   }
 };

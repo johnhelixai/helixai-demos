@@ -41,12 +41,80 @@ function api(path, opts) {
 }
 function say(msg) { var l = document.getElementById('live'); l.textContent = ''; setTimeout(function () { l.textContent = msg; }, 30); }
 
-/* Labelled field: returns {wrap, input} */
+/* Drag and drop: dropping a file on el puts it in the file input and fires its change event, as if it had been chosen.
+   The file must match the input's accept list. Returns el. */
+function acceptsFile(input, f) {
+  var acc = String(input.getAttribute('accept') || '').split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean);
+  if (!acc.length) return true;
+  var name = String(f.name || '').toLowerCase(), type = String(f.type || '').toLowerCase();
+  return acc.some(function (a) { return a.charAt(0) === '.' ? name.slice(-a.length) === a : a.slice(-2) === '/*' ? type.indexOf(a.slice(0, -1)) === 0 : type === a; });
+}
+function dropTarget(el, input, onBad) {
+  var depth = 0;
+  function on(v) { el.classList.toggle('dragover', v); }
+  el.addEventListener('dragenter', function (e) { if (!e.dataTransfer || [].indexOf.call(e.dataTransfer.types || [], 'Files') < 0) return; e.preventDefault(); depth++; on(true); });
+  el.addEventListener('dragover', function (e) { if (!e.dataTransfer || [].indexOf.call(e.dataTransfer.types || [], 'Files') < 0) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  el.addEventListener('dragleave', function () { depth = Math.max(0, depth - 1); if (!depth) on(false); });
+  el.addEventListener('drop', function (e) {
+    if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+    e.preventDefault(); e.stopPropagation(); depth = 0; on(false);
+    var f = e.dataTransfer.files[0];
+    if (!acceptsFile(input, f)) {
+      // name the types taken: extensions as given, MIME types as their short name (image/png -> PNG); duplicates dropped
+      var kinds = [];
+      String(input.getAttribute('accept') || '').split(',').forEach(function (x) {
+        x = x.trim(); if (!x) return;
+        var k = x.charAt(0) === '.' ? x.toLowerCase() : (x.split('/')[1] || '').replace('jpeg', 'jpg').replace('*', '').toUpperCase();
+        if (k && x.charAt(0) !== '.' && kinds.indexOf('.' + k.toLowerCase()) >= 0) return;
+        if (k && kinds.indexOf(k) < 0) kinds.push(k);
+      });
+      var m = 'That file type is not taken here (' + (f.name || 'file') + ').' + (kinds.length ? ' Use ' + (kinds.length > 1 ? kinds.slice(0, -1).join(', ') + ' or ' + kinds[kinds.length - 1] : kinds[0]) + '.' : '');
+      if (onBad) onBad(m); else say(m); return;
+    }
+    try { var dt = new DataTransfer(); dt.items.add(f); input.files = dt.files; } catch (er) { say('Your browser cannot take dropped files here. Use the button.'); return; }
+    input.dispatchEvent(new Event('change', { bubbles: true })); say('File added: ' + f.name);
+  });
+  return el;
+}
+/* Labelled field: returns {wrap, input}. A file input becomes a drop zone: drag a file onto it, or choose one. */
 function field(label, input, hint) {
   if (!input.id) input.id = uid('in');
+  if (input.type === 'file' && !input.hidden) {
+    var note = h('div', { class: 'dropnote', 'aria-hidden': 'true', text: 'Drag a file here, or choose one' }), bad = h('div', { class: 'droperr', role: 'alert' });
+    var zone = h('div', { class: 'dropzone' }, input, note, bad);
+    input.addEventListener('change', function () { var f = input.files && input.files[0]; bad.textContent = ''; note.textContent = f ? 'Chosen: ' + f.name + ' (drag another file here to change it)' : 'Drag a file here, or choose one'; zone.classList.toggle('hasfile', !!f); });
+    dropTarget(zone, input, function (m) { bad.textContent = m; });
+    var w = h('div', { class: 'field' }, h('label', { for: input.id, text: label }), zone);
+    if (hint) { var hd = uid('hint'); w.appendChild(h('div', { class: 'hint', id: hd, text: hint })); input.setAttribute('aria-describedby', hd); }
+    return w;
+  }
   var wrap = h('div', { class: 'field' }, h('label', { for: input.id, text: label }), input);
   if (hint) { var hid = uid('hint'); wrap.appendChild(h('div', { class: 'hint', id: hid, text: hint })); input.setAttribute('aria-describedby', hid); }
   return wrap;
+}
+/* Either-or source: a toggle that shows one input and hides the other. Switching clears the hidden one, so only one is ever sent.
+   items: [{ key, label, input, field }]. Returns { el, mode() }. */
+function oneOf(groupLabel, items, start) {
+  var cur = start || items[0].key, seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': groupLabel }), slot = h('div', { class: 'oneof-slot' }), btns = {};
+  function show(k, focus) {
+    cur = k;
+    items.forEach(function (it) {
+      var on = it.key === k; btns[it.key].className = on ? 'on' : ''; btns[it.key].setAttribute('aria-checked', on ? 'true' : 'false'); btns[it.key].tabIndex = on ? 0 : -1;
+      it.field.hidden = !on; if (!on) it.input.value = '';
+    });
+    if (focus) btns[k].focus();
+  }
+  items.forEach(function (it, i) {
+    var b = h('button', { type: 'button', role: 'radio', text: it.label }); btns[it.key] = b;
+    b.addEventListener('click', function () { show(it.key); });
+    b.addEventListener('keydown', function (e) {
+      var d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0; if (!d) return;
+      e.preventDefault(); show(items[(i + d + items.length) % items.length].key, true);
+    });
+    seg.appendChild(b); slot.appendChild(it.field);
+  });
+  show(cur);
+  return { el: h('div', { class: 'oneof' }, seg, slot), mode: function () { return cur; } };
 }
 function select(opts, value, attrs) {
   var s = h('select', attrs);
@@ -105,3 +173,6 @@ function openLightbox(src, caption, returnTo) {
   document.addEventListener('keydown', onKey, true);
   root.appendChild(box); close.focus();
 }
+
+window.addEventListener('dragover', function (e) { if (e.dataTransfer && [].indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) e.preventDefault(); });
+window.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) e.preventDefault(); });

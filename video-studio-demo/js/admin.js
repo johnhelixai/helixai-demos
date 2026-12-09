@@ -85,6 +85,7 @@ var Apps = {
       lg.appendChild(tst);
     } else lg.appendChild(h('span', { class: 'muted', text: 'No saved login. Use Edit to add a user name and password so the AI can sign in by itself.' }));
     box.appendChild(lg); box.appendChild(lres);
+    if ((a.dev_ports || []).length) box.appendChild(h('div', { class: 'muted small', text: 'Local dev ports forwarded to this PC: ' + a.dev_ports.join(', ') }));
     if ((a.allow_hosts || []).length) box.appendChild(h('div', { class: 'muted small', text: 'Allowed hosts: ' + a.allow_hosts.join(', ') }));
     if (a.notes) box.appendChild(h('p', { class: 'small', text: a.notes }));
     return box;
@@ -103,6 +104,7 @@ var Apps = {
     var name = h('input', { type: 'text', id: 'app-name', required: 'required', maxlength: '80' }); name.value = a ? a.name : '';
     var url = h('input', { type: 'text', required: 'required', placeholder: 'http://localhost:8100/' }); url.value = a ? a.url : '';
     var hosts = h('input', { type: 'text', placeholder: 'cdn.example.com, api.example.com' }); hosts.value = a ? (a.allow_hosts || []).join(', ') : '';
+    var dev = h('input', { type: 'text', inputmode: 'numeric', placeholder: '5173, 4828' }); dev.value = a ? (a.dev_ports || []).join(', ') : '';
     var ro = h('input', { type: 'checkbox', checked: a ? a.read_only : true });
     var notes = h('textarea', { rows: '4', placeholder: 'What the app is and where things are, e.g. "Network management console. The Verification queue is under Intake; reviewers work in Provider Ops."' }); notes.value = a ? (a.notes || '') : '';
     var lk = h('select', { 'aria-label': 'How this app signs in' });
@@ -125,6 +127,7 @@ var Apps = {
     var err = h('div');
     f.appendChild(field('Application name', name)); f.appendChild(field('Application URL', url, 'The address the camera operator starts from.'));
     f.appendChild(field('Allowed hosts (comma separated)', hosts, 'The address\'s own host is always allowed. Add others only if pages load from them.'));
+    f.appendChild(field('Local dev ports (optional)', dev, 'Only for an app that loads part of its page from a dev server on this PC, such as a HubSpot card under hs project dev (ports 5173, 4828). The recording browser forwards these ports to this PC. Leave blank for any other app.'));
     f.appendChild(h('div', { class: 'field' }, h('label', { class: 'inl' }, ro, ' Read-only'), h('div', { class: 'hint', text: 'Refuses clicks that look like they change data (delete, send, approve...).' })));
     f.appendChild(field('Notes for the camera operator', notes, 'What the app is and where things are: helps the camera operator.'));
     f.appendChild(field('Automatic sign-in', lk, 'So the AI walkthrough can start already signed in. Leave as "No saved login" to sign in by hand instead.')); f.appendChild(lbox);
@@ -134,7 +137,7 @@ var Apps = {
     f.addEventListener('submit', function (e) {
       e.preventDefault(); clear(err);
       if (!name.value.trim() || !url.value.trim()) { err.appendChild(msgBox('error', 'Application name and application URL are required.')); return; }
-      var body = { name: name.value.trim(), url: url.value.trim(), allow_hosts: hosts.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean), read_only: ro.checked, notes: notes.value.trim() };
+      var body = { name: name.value.trim(), url: url.value.trim(), allow_hosts: hosts.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean), read_only: ro.checked, notes: notes.value.trim(), dev_ports: dev.value };
       body.login = lk.value === 'none' ? { kind: 'none' } : { kind: lk.value, username: lu.value.trim(), password: lp.value, login_url: sel1.value.trim(), user_sel: sel2.value.trim(), pass_sel: sel3.value.trim() };
       go.disabled = true;
       function save() { return api(a ? '/apps/' + encodeURIComponent(a.id) : '/apps', { method: a ? 'PUT' : 'POST', body: body }).then(function (r) { say('App saved'); Apps.sel = (r.app && r.app.id) || Apps.sel; Apps.mode = 'view'; Apps.load(); })
@@ -156,7 +159,28 @@ var Prompts = {
       var p = clear(document.getElementById('panel-prompts')); p.appendChild(msgBox('error', 'Could not load prompts: ' + e.message));
     });
   },
-  nice: function (id) { return { planner: 'Camera operator', writer: 'Script writer', deck: 'Presentation narrator' }[id] || id; },
+  // Camera operator for long videos: a different model from N minutes up (a video can still pick its own on New video / Re-record)
+  longCard: function () {
+    var on = h('input', { type: 'checkbox' });
+    var mdl = select(Prompts.models.map(function (m) { return { value: m.id, label: m.label + (m.note ? ' - ' + m.note : '') }; }), 'claude-sonnet-5-5');
+    var mins = select([1, 2, 3, 4, 5].map(function (n) { return { value: n, label: n + (n === 1 ? ' minute' : ' minutes') + ' and longer' }; }), 3);
+    var out = h('div', { 'aria-live': 'polite' });
+    function sync() { mdl.disabled = mins.disabled = !on.checked; }
+    on.addEventListener('change', sync);
+    api('/camera-long').then(function (r) { var x = r.rule || {}; on.checked = !!x.enabled; if (x.model) mdl.value = x.model; if (x.minutes) mins.value = String(x.minutes); sync(); }).catch(function () {});
+    var save = btn('Save', 'primary', function () {
+      save.disabled = true;
+      api('/camera-long', { method: 'PUT', body: { enabled: on.checked, model: mdl.value, minutes: +mins.value } })
+        .then(function (r) { save.disabled = false; var x = r.rule; clear(out).appendChild(msgBox('ok', x.enabled ? 'Videos of ' + x.minutes + ' minutes and longer now use ' + x.model + ' to drive the app.' : 'Every video uses the model above.')); say('Saved'); })
+        .catch(function (e) { save.disabled = false; clear(out).appendChild(msgBox('error', e.message)); });
+    });
+    sync();
+    return h('div', { class: 'card form' }, h('h2', { text: 'Model for long videos' }),
+      h('p', { class: 'muted small', text: 'The camera operator re-reads the app on every step, so on a long walkthrough it is most of the cost. Here a cheaper model can take over from a set length. Someone making a video can still choose a model for that one video.' }),
+      h('div', { class: 'field' }, h('label', { class: 'inl' }, on, ' Use a different model for long videos')),
+      h('div', { class: 'row2' }, field('Model', mdl), field('From', mins)), h('div', { class: 'row' }, save), out);
+  },
+  nice: function (id) { return { planner: 'Camera operator', writer: 'Script writer', deck: 'Presentation narrator', builder: 'Deck builder' }[id] || id; },
   render: function () {
     var p = clear(document.getElementById('panel-prompts'));
     var cur = Prompts.list.filter(function (x) { return x.id === Prompts.sel; })[0]; if (!cur) return;
@@ -188,7 +212,8 @@ var Prompts = {
     var form = h('div', { class: 'card form' }, h('div', { class: 'row2' }, field('Model', model), field('Effort', effort)),
       field('System prompt', ta), cnt, field('Version note (optional)', note), h('div', { class: 'row' }, save, rest), out);
     p.appendChild(form);
-    var vers = (Prompts.detail.versions || []).slice().sort(function (a, b) { return b.version - a.version; });
+    if (Prompts.sel === 'planner') p.appendChild(Prompts.longCard());
+    var vers =(Prompts.detail.versions || []).slice().sort(function (a, b) { return b.version - a.version; });
     var hist = h('div', { class: 'card' }, h('h2', { text: 'Version history' }));
     var ul = h('ul', { class: 'versions' });
     vers.forEach(function (v) {
@@ -252,7 +277,7 @@ var Settings = {
     g.appendChild(rend); pKeys.appendChild(g);
     var mods = h('ul', { class: 'plain' }); (s.models || []).forEach(function (m) { mods.appendChild(h('li', { text: m.label + ': ' + (m.note || '') })); });
     pModels.appendChild(h('div', { class: 'card' }, h('h2', { text: 'Models available' }), mods));
-    Rates.mount(pCosts); Extras.spend(pCosts); Extras.pron(pData); Extras.history(pData); Extras.backup(pData);
+    Extras.balance(pCosts); Rates.mount(pCosts); Extras.spend(pCosts); Extras.pron(pData); Extras.history(pData); Extras.backup(pData);
     pModels.appendChild(h('div', { class: 'card' }, h('h2', { text: 'How it works' }),
       h('p', { text: 'The camera operator and the script writer are both Claude models, steered by the two prompts on the Prompts tab. The live walkthrough runs a headless browser inside the studio\'s container, so the app you film only needs to be reachable from it. Narration is made by Piper (free, runs in the container) or ElevenLabs (better sound, charged per character). Only one render runs at a time. All captures, scripts and finished videos are stored in the studio\'s data volume.' })));
     Extras.tabs(p, [{ id: 'keys', label: 'Keys and voices', el: pKeys }, { id: 'models', label: 'Models', el: pModels }, { id: 'costs', label: 'Costs and rates', el: pCosts }, { id: 'data', label: 'Pronunciation and backup', el: pData }]);

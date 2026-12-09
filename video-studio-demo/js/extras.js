@@ -107,6 +107,26 @@ Extras.tabs = function (host, panes) {
   panes.forEach(function (p) { var b = h('button', { type: 'button', role: 'radio', 'aria-checked': 'false', text: p.label }); b.addEventListener('click', function () { cur = Extras.setTab = p.id; show(); }); btns[p.id] = b; bar.appendChild(b); });
   host.appendChild(bar); panes.forEach(function (p) { host.appendChild(p.el); }); show();
 };
+// Claude credit: Anthropic has no API for the prepaid balance, so it is typed in here and the studio counts down from it
+Extras.balance = function (host) {
+  var card = h('section', { class: 'card' }); host.appendChild(card);
+  function paint(b) {
+    S.status = S.status || {}; S.status.balance = b; if (typeof renderBalance === 'function') renderBalance();
+    clear(card); card.appendChild(h('h2', { text: 'Claude balance and cost warning' }));
+    card.appendChild(h('p', { class: 'muted', text: 'Anthropic does not let apps read your credit balance, so copy it from the Anthropic Console (Settings > Billing) into the box below. The studio then takes off what each video costs and shows what is left at the top of every page. Update it whenever you add credit.' }));
+    if (b.out_of_credit) card.appendChild(msgBox('error', 'Anthropic refused a request on ' + fmtDate(b.out_of_credit) + ' because the credit ran out. Add credit in the Console, then enter the new balance here.'));
+    if (b.set) card.appendChild(h('p', null, h('strong', { text: 'About ' + dollars(b.balance) + ' left' }), ' (' + dollars(b.amount_set) + ' entered on ' + fmtDate(b.set_at) + ', less ' + dollars(b.spent_since) + ' spent by the studio since). Steps not tied to a video, such as checking a brief, are not counted, so the real balance can be a few cents lower.'));
+    var amt = h('input', { type: 'number', min: '0', step: '0.01', class: 'num', 'aria-label': 'Claude balance in dollars', placeholder: b.set ? String(b.balance) : 'e.g. 25.00' });
+    var warn = h('input', { type: 'number', min: '0', step: '1', class: 'num', 'aria-label': 'Warn above this many dollars', value: String(b.warn_over) });
+    var msg = h('span', { role: 'status', class: 'muted small' });
+    var save = btn('Save', 'primary', function () {
+      var body = { warn_over: Number(warn.value) || 0 }; if (amt.value !== '') body.amount = Number(amt.value);
+      api('/balance', { method: 'PUT', body: body }).then(function (x) { paint(x); say('Saved'); }).catch(function (e) { msg.textContent = e.message; });
+    });
+    card.appendChild(h('div', { class: 'row' }, field('Balance in the Anthropic Console now (US dollars)', amt), field('Warn when a video could cost more than (US dollars, 0 for never)', warn), save, msg));
+  }
+  api('/balance').then(paint).catch(function (e) { clear(card).appendChild(msgBox('error', e.message)); });
+};
 Extras.spend = function (host) {
   var card = h('section', { class: 'card' }, h('h2', { text: 'Spend so far' }), h('div', { class: 'loading', text: 'Loading...' })); host.appendChild(card);
   function paint(s) {
@@ -156,7 +176,7 @@ Extras.backup = function (host) {
       clear(msg).appendChild(msgBox('ok', 'Restored ' + r.settings + ' settings, ' + r.apps + ' apps and ' + r.videos + ' scripts. ' + r.note)); say('Restored');
     }).catch(function (e) { clear(msg).appendChild(msgBox('error', 'Could not restore: ' + e.message)); });
   });
-  card.appendChild(h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '/api/export', text: 'Download export' }), file, restore)); card.appendChild(msg); host.appendChild(card);
+  card.appendChild(h('div', { class: 'row' }, h('a', { class: 'btn primary', href: '/api/export', text: 'Download export' }), file, restore)); card.appendChild(msg); host.appendChild(card); dropTarget(card, file, function (m) { clear(msg).appendChild(msgBox('error', m)); });
 };
 
 /* ---------- Video page: versions, rewrite a card, slide previews, screen tools, captions ---------- */
@@ -257,6 +277,7 @@ Extras.screenTools = function (ul, caps) {
       fr.readAsDataURL(f);
     });
     info.appendChild(h('div', { class: 'row' }, rp, rm, file)); info.appendChild(res);
+    dropTarget(li, file, function (m) { clear(res).appendChild(msgBox('error', m)); });
   });
 };
 Extras.captionLinks = function (box, v, r) {

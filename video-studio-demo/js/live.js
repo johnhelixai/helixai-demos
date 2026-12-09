@@ -6,6 +6,7 @@ var Live = {
 
   unmount: function () {
     if (!Live.host) return;
+    Live.full(false);
     Live.gen++; Live.host = null; Live.id = null;
     clearTimeout(Live.textTimer); Live.textBuf = ''; Live.q = []; Live.busy = false; Live.inflight = 0;
     if (Live.url) { URL.revokeObjectURL(Live.url); Live.url = null; }
@@ -69,6 +70,7 @@ var Live = {
       btn('Back', '', function () { Live.send({ type: 'back' }); }),
       btn('Forward', '', function () { Live.send({ type: 'forward' }); }),
       btn('Reload', '', function () { Live.send({ type: 'reload' }); }),
+      (e.fullBtn = btn('Full screen', '', function () { Live.full(!Live.isFull); })),
       h('div', { class: 'addr' }, e.addr, btn('Go', '', Live.go)));
     e.autoLbl = h('label', { class: 'lauto', for: autoId }, e.auto, 'Capture every click automatically');
     e.banner = h('div', { class: 'msg info', hidden: 'hidden', role: 'status', text: 'Sign in to the app below. Once you are in, press "Save sign-in and start the AI walkthrough". Your typing goes straight to the browser and is never stored.' });
@@ -92,6 +94,36 @@ var Live = {
     card.appendChild(h('div', { class: 'lgrid' }, left, side));
     card.appendChild(h('div', { class: 'note small lnote', text: 'Sign in yourself if the site needs it: your typing goes straight to the browser and is never stored. The session is closed when you finish or after 20 idle minutes.' }));
     host.appendChild(card);
+  },
+
+  /* Full screen: the live browser fills the window (and the screen, where the browser allows it), the picture as big as fits */
+  isFull: false,
+  full: function (on) {
+    var e = Live.el, card = e.card; if (!card) return;
+    if (on === Live.isFull) return;
+    Live.isFull = on;
+    // a fixed panel is trapped by a transformed parent on the page, so it moves to the top level while full screen is on
+    if (on) { Live.ph = document.createComment('live browser'); card.parentNode.insertBefore(Live.ph, card); document.body.appendChild(card); }
+    else if (Live.ph && Live.ph.parentNode) { Live.ph.parentNode.replaceChild(card, Live.ph); Live.ph = null; }
+    else if (card.parentNode === document.body) card.remove();
+    card.classList.toggle('lfull', on);
+    document.body.style.overflow = on ? 'hidden' : '';
+    if (e.fullBtn) { e.fullBtn.textContent = on ? 'Exit full screen' : 'Full screen'; e.fullBtn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    if (on) {
+      if (card.requestFullscreen && !document.fullscreenElement) card.requestFullscreen().catch(function () {});
+      if (!Live.onResize) { Live.onResize = function () { Live.fit(); }; window.addEventListener('resize', Live.onResize); window.addEventListener('hashchange', function () { Live.full(false); }); }
+      if (!Live.onFs) { Live.onFs = function () { if (!document.fullscreenElement && Live.isFull && Live.wasFs) Live.full(false); Live.wasFs = !!document.fullscreenElement; setTimeout(Live.fit, 50); }; document.addEventListener('fullscreenchange', Live.onFs); }
+      setTimeout(Live.fit, 60); e.img.focus({ preventScroll: true });
+    } else {
+      if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+      e.pic.style.width = ''; Live.wasFs = false;
+    }
+    say(on ? 'Full screen on. Press Esc or Exit full screen to leave.' : 'Full screen off');
+  },
+  fit: function () {
+    var e = Live.el; if (!Live.isFull || !e.pic) return;
+    var top = e.pic.getBoundingClientRect().top, avail = window.innerHeight - top - 34, wide = e.card.clientWidth - 28;
+    e.pic.style.width = Math.max(320, Math.min(wide, avail * 16 / 9)) + 'px';
   },
 
   wireImg: function () {

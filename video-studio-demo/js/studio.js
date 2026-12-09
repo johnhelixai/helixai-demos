@@ -4,9 +4,25 @@ S.route = { tab: null, video: null };
 var TABS = ['videos', 'new', 'apps', 'brand', 'prompts', 'settings', 'help'];
 
 function renderPill() {
+  renderBalance();
   var el = document.getElementById('render-pill'), r = S.status && S.status.rendering;
   el.hidden = !r; if (r) { var q = (S.status.queued || []).length; clear(el); el.appendChild(h('a', { href: '#video/' + encodeURIComponent(r), text: 'Rendering ' + r + (q ? ' (+' + q + ' waiting)' : '') })); }
 }
+
+// Claude credit, top right: the balance typed in under Settings, less what the studio has spent since
+function renderBalance() {
+  var el = document.getElementById('claude-bal'), b = S.status && S.status.balance; if (!el) return;
+  el.hidden = !S.status; if (!b) return;
+  el.className = 'pill-bal';
+  if (b.out_of_credit) { el.textContent = 'Claude: out of credit'; el.classList.add('bad'); el.title = 'Anthropic refused a request for lack of credit. Add credit in the Anthropic Console, then enter the new balance in Settings > Costs and rates.'; }
+  else if (b.set) {
+    el.textContent = 'Claude balance about ' + dollars(b.balance);
+    if (b.balance < (b.warn_over || 5)) el.classList.add('low');
+    el.title = dollars(b.amount_set) + ' entered on ' + fmtDate(b.set_at) + ', less ' + dollars(b.spent_since) + ' the studio has spent since. Open Settings > Costs and rates to update it.';
+  } else { el.textContent = 'Claude balance: set it'; el.title = 'Enter your Anthropic credit balance in Settings > Costs and rates and the studio keeps it up to date.'; }
+  el.setAttribute('aria-label', el.textContent + '. ' + el.title);
+}
+setInterval(function () { if (!S.status) return; api('/balance').then(function (b) { S.status.balance = b; renderBalance(); }).catch(function () {}); }, 60000);
 
 function parseHash() {
   var hs = decodeURIComponent((location.hash || '').replace(/^#/, ''));
